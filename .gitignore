@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+# generated at start-up
+model/assets/
+model/car_scene.xml
+# your own CAD and saved laps stay local
+model/custom/body.*
+model/custom/custom.json
+runs/*
+!runs/README.txt
+BrakePointLab_data/

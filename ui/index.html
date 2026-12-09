@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brake Point Lab</title>
+<style>
+@font-face{font-family:"BSC";src:url(fonts/bsc-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"BSC";src:url(fonts/bsc-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"BSC";src:url(fonts/bsc-700.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"Barlow";src:url(fonts/barlow-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Barlow";src:url(fonts/barlow-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"JBM";src:url(fonts/jbm-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"JBM";src:url(fonts/jbm-500.woff2) format("woff2");font-weight:500}
+:root{color-scheme:dark;--bg:#0d1013;--panel:#14181d;--panel2:#191e24;--line:#262d35;--line2:#343d47;--ink:#dfe4ea;--dim:#8e99a6;--faint:#5d6875;
+--acc:#e8891c;--spd:#6fb1ff;--thr:#46c086;--brk:#e5484d;--lat:#d9b23c;--ers:#a98bf5;--ok:#46c086;
+--head:"BSC","Barlow","Segoe UI",system-ui,sans-serif;--body:"Barlow","Segoe UI",system-ui,sans-serif;--mono:"JBM",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow:hidden;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+h1,h2,h3{font-family:var(--head);font-weight:600;margin:0;line-height:1.15}
+.mono{font-family:var(--mono)}
+/* top bar */
+header{flex:none;display:flex;align-items:center;gap:16px;height:50px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font:600 17px/1 var(--head);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.brand small{font:500 13px/1 var(--head);color:var(--dim);letter-spacing:.04em;margin-left:10px;text-transform:none}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.seg button{border:0;background:none;white-space:nowrap;padding:7px 13px;font:500 14px/1 var(--head);letter-spacing:.03em;color:var(--dim);min-height:30px}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.timing{display:flex;gap:18px;margin-left:auto;align-items:baseline}
+.timing div{display:flex;flex-direction:column;gap:3px}
+.timing span{white-space:nowrap;font:500 11px/1 var(--head);letter-spacing:.09em;color:var(--faint);text-transform:uppercase}
+.timing b{font:600 19px/1 var(--head);white-space:nowrap}
+.chip{font:500 12.5px/1 var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:3px;padding:7px 9px;white-space:nowrap}
+.chip i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px}
+.chip.bad i{background:var(--brk)}
+/* layout */
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 452px;min-height:0}
+.view{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.stage{position:relative;flex:1;min-height:0;background:#07090b;display:grid;place-items:center;overflow:hidden}
+.stage img{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.hud{position:absolute;pointer-events:none;font-family:var(--head)}
+.hud.bl{left:18px;bottom:16px;display:flex;align-items:flex-end;gap:16px}
+.speed b{font:700 62px/0.85 var(--head);letter-spacing:-.01em;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.speed span{display:block;font:500 12px/1 var(--head);letter-spacing:.14em;color:#c3cad2;margin-top:6px;text-shadow:0 1px 4px #000}
+.pedals{display:flex;gap:5px;height:70px;align-items:flex-end}
+.pedals div{width:11px;height:100%;background:rgba(10,12,14,.6);border:1px solid rgba(255,255,255,.18);position:relative}
+.pedals i{position:absolute;left:0;right:0;bottom:0;display:block}
+.steerbar{width:150px;height:9px;background:rgba(10,12,14,.6);border:1px solid rgba(255,255,255,.18);position:relative;margin-bottom:2px}
+.steerbar i{position:absolute;top:0;bottom:0;width:3px;background:#fff;left:50%;margin-left:-1.5px}
+.steerbar:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.35)}
+.lamps{display:flex;gap:5px;margin-bottom:8px}
+.lamp{font:600 11.5px/1 var(--head);letter-spacing:.08em;padding:4px 6px;border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.42);background:rgba(10,12,14,.6)}
+.lamp.on{color:#0d1013;background:var(--acc);border-color:var(--acc)}
+.lamp.on.b{background:var(--spd);border-color:var(--spd)}
+.lamp.on.r{background:var(--brk);border-color:var(--brk);color:#fff}
+.hud.tr{right:16px;top:14px;text-align:right;background:rgba(10,12,14,.62);border:1px solid rgba(255,255,255,.14);padding:9px 12px;min-width:150px}
+.hud.tr .big{font:600 26px/1 var(--head)}
+.hud.tr .row{display:flex;justify-content:space-between;gap:14px;font:500 13px/1.5 var(--head);color:#c3cad2}
+.hud.tl{left:16px;top:14px;background:rgba(10,12,14,.62);border:1px solid rgba(255,255,255,.14);padding:8px 11px;font:500 13px/1.45 var(--head);color:#c3cad2;max-width:330px}
+.hud.tl b{color:#fff;font-weight:600}
+.hud.c{left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(10,12,14,.82);border:1px solid var(--line2);padding:16px 22px;text-align:center;pointer-events:auto}
+.hud.c h3{font-size:21px;margin-bottom:6px}
+.hud.c p{margin:0;color:var(--dim);font:400 14px/1.45 var(--body)}
+.socbar{width:150px;height:7px;background:rgba(10,12,14,.6);border:1px solid rgba(255,255,255,.18);position:relative}
+.socbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ers)}
+.tool{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;border-top:1px solid var(--line);background:var(--panel)}
+.tool label{font:500 12px/1 var(--head);letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+.btn{border:1px solid var(--line2);background:none;border-radius:3px;padding:7px 12px;font:500 14px/1 var(--head);letter-spacing:.02em;min-height:30px;color:var(--ink)}
+.btn:hover{border-color:var(--dim)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#111}
+.btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn[aria-pressed=false]{color:var(--dim)}
+.btn:disabled{opacity:.4;cursor:default}
+.keys{margin-left:auto;font:400 12.5px/1 var(--mono);color:var(--faint);white-space:nowrap}
+.keys kbd{font:500 12px/1 var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:2px;padding:2px 4px;margin:0 1px}
+.strip{flex:none;height:168px;border-top:1px solid var(--line);position:relative;background:var(--panel)}
+.strip canvas{position:absolute;inset:0;width:100%;height:100%}
+/* side */
+.side{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.tabs{flex:none;display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;padding:13px 6px 11px;font:600 13.5px/1 var(--head);letter-spacing:.09em;text-transform:uppercase;color:var(--faint);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{flex:1;overflow:auto;padding:14px 16px 20px;min-height:0}
+.pane[hidden]{display:none}
+.sec{font:600 11.5px/1 var(--head);letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin:16px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+.sec:first-child{margin-top:0}
+.sec em{font:400 12px/1 var(--mono);font-style:normal;letter-spacing:0;text-transform:none;color:var(--dim)}
+canvas.blk{display:block;width:100%;background:var(--bg);border:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.kv div{background:var(--panel);padding:7px 9px}
+.kv span{display:block;font:500 11px/1.2 var(--head);letter-spacing:.07em;color:var(--faint);text-transform:uppercase}
+.kv b{font:600 17px/1.25 var(--head);white-space:nowrap}
+.kv small{font:400 11.5px var(--mono);color:var(--dim);margin-left:3px}
+.f{margin-bottom:13px}
+.fr{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fr label{font:500 14px/1.2 var(--body)}
+.fr output{font:600 15px var(--head);white-space:nowrap}
+.f p{margin:2px 0 0;font-size:12.5px;color:var(--dim);line-height:1.4}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;margin:2px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--line2)}
+input[type=range]::-moz-range-track{height:3px;background:var(--line2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:16px;background:var(--ink);border:0;margin-top:-6.5px;border-radius:1px}
+input[type=range]::-moz-range-thumb{width:12px;height:16px;background:var(--ink);border:0;border-radius:1px}
+.togs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+select{background:var(--panel2);border:1px solid var(--line2);border-radius:3px;padding:6px 8px;min-height:30px}
+table{width:100%;border-collapse:collapse;font:400 13px/1.3 var(--mono)}
+th{font:600 11px/1 var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:right;padding:6px 6px;border-bottom:1px solid var(--line2)}
+td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tr.best td{color:var(--acc)}
+td.bad{color:var(--brk)}
+.note{font-size:13px;color:var(--dim);line-height:1.5;margin:8px 0 0}
+.note code,.eq{font:400 12.5px/1.5 var(--mono);color:var(--ink)}
+.eq{display:block;background:var(--bg);border:1px solid var(--line);border-left:2px solid var(--acc);padding:8px 10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.clist{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:12px}
+.clist button{border:0;background:var(--panel);text-align:left;padding:7px 9px;font:500 13.5px/1.2 var(--head);color:var(--dim);display:flex;gap:8px}
+.clist button i{font-style:normal;color:var(--faint);font-family:var(--mono);font-size:11.5px}
+.clist button:hover{color:var(--ink)}
+.clist button[aria-pressed=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 2px 0 0 var(--acc)}
+.study h3{font-size:20px;margin:12px 0 6px}
+.study p{margin:0 0 8px;font-size:14px;color:#c3cad2}
+.live{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:10px}
+.live div{flex:1 1 30%;background:var(--panel);padding:6px 9px}
+.live span{display:block;font:500 10.5px/1.2 var(--head);letter-spacing:.07em;color:var(--faint);text-transform:uppercase}
+.live b{font:600 15px/1.3 var(--head)}
+@media (max-width:1180px){main{grid-template-columns:minmax(0,1fr) 380px}.keys{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Brake Point Lab<small>vehicle dynamics workbench</small></div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Mode">
+    <button data-mode="drive" aria-pressed="true">Drive</button>
+    <button data-mode="auto" aria-pressed="false">Autopilot</button>
+    <button data-mode="brake" aria-pressed="false">Brake test</button>
+  </div>
+  <div class="timing">
+    <div><span>Lap</span><b id="tLap">0</b></div>
+    <div><span>Current</span><b id="tCur">0:00.000</b></div>
+    <div><span>Delta</span><b id="tDelta">--</b></div>
+    <div><span>Last</span><b id="tLast">--</b></div>
+    <div><span>Best</span><b id="tBest">--</b></div>
+    <div><span>Autopilot / plan</span><b id="tRef">--</b></div>
+  </div>
+  <div class="chip" id="engine"><i></i><span>connecting</span></div>
+</header>
+<main>
+  <section class="view">
+    <div class="stage" id="stage">
+      <img id="video" alt="Live MuJoCo render of the car on the circuit">
+      <div class="hud tl" id="hudInfo"></div>
+      <div class="hud tr">
+        <div class="big" id="hCur">0:00.0</div>
+        <div class="row"><span>S1</span><b id="hS1">--</b></div>
+        <div class="row"><span>S2</span><b id="hS2">--</b></div>
+        <div class="row"><span>S3</span><b id="hS3">--</b></div>
+      </div>
+      <div class="hud bl">
+        <div class="speed"><b id="hSpeed">0</b><span>KM/H</span></div>
+        <div class="pedals" aria-hidden="true"><div><i id="hThr" style="background:var(--thr)"></i></div><div><i id="hBrk" style="background:var(--brk)"></i></div></div>
+        <div>
+          <div class="lamps"><span class="lamp" id="lAbs">ABS</span><span class="lamp" id="lTc">TC</span><span class="lamp b" id="lAero">AERO OPEN</span><span class="lamp r" id="lOff">OFF TRACK</span></div>
+          <div class="steerbar"><i id="hSteer"></i></div>
+          <div class="socbar" style="margin-top:6px" title="Battery state of charge"><i id="hSoc"></i></div>
+        </div>
+      </div>
+      <div class="hud c" id="overlay" hidden><h3 id="ovT"></h3><p id="ovP"></p></div>
+    </div>
+    <div class="tool">
+      <label>Camera</label>
+      <div class="seg" id="camSeg" role="group" aria-label="Camera"></div>
+      <button class="btn" id="bLine" aria-pressed="true">Racing line</button>
+      <button class="btn" id="bGhost" aria-pressed="true">Ghost</button>
+      <button class="btn" id="bShadow" aria-pressed="false" title="Real-time shadow maps. Turn off if you see speckles on the track.">Shadows</button>
+      <button class="btn" id="bPause" aria-pressed="false">Pause</button>
+      <button class="btn pri" id="bReset">Reset to grid</button>
+      <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Space</kbd> open wings · <kbd>R</kbd> reset · <kbd>C</kbd> camera · <kbd>M</kbd> autopilot · <kbd>P</kbd> pause</span>
+    </div>
+    <div class="strip"><canvas id="cStrip"></canvas></div>
+  </section>
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="tele">Telemetry</button>
+      <button role="tab" aria-selected="false" data-tab="setup">Setup</button>
+      <button role="tab" aria-selected="false" data-tab="study">Study</button>
+      <button role="tab" aria-selected="false" data-tab="runs">Runs</button>
+    </div>
+    <div class="pane" id="p-tele">
+      <div class="sec">Circuit <em id="trkInfo"></em></div>
+      <canvas class="blk" id="cMap" style="height:230px"></canvas>
+      <div class="two" style="margin-top:10px">
+        <div><div class="sec">g-g diagram <em id="ggInfo"></em></div><canvas class="blk" id="cGG" style="height:190px"></canvas></div>
+        <div><div class="sec">Tyre loads <em>N</em></div><canvas class="blk" id="cTyre" style="height:190px"></canvas></div>
+      </div>
+      <div class="sec">Channels</div>
+      <div class="kv">
+        <div><span>Downforce</span><b id="kDf">0</b><small>N</small></div>
+        <div><span>Drag</span><b id="kDr">0</b><small>N</small></div>
+        <div><span>Wheel power</span><b id="kPw">0</b><small>kW</small></div>
+        <div><span>Long. g</span><b id="kAx">0.00</b></div>
+        <div><span>Lat. g</span><b id="kAy">0.00</b></div>
+        <div><span>Battery</span><b id="kSoc">0</b><small>%</small></div>
+        <div><span>ERS</span><b id="kErs">0</b><small>kW</small></div>
+        <div><span>Line error</span><b id="kLat">0.00</b><small>m</small></div>
+        <div><span>Plan speed</span><b id="kVt">0</b><small>km/h</small></div>
+      </div>
+    </div>
+    <div class="pane" id="p-setup" hidden>
+      <div class="sec">Car setup <em id="setInfo"></em></div>
+      <div class="f"><div class="fr"><label for="sWing">Wing level</label><output id="oWing"></output></div><input type="range" id="sWing" min="1" max="10" step="1"><p id="pWing"></p></div>
+      <div class="f"><div class="fr"><label for="sBias">Brake bias, front</label><output id="oBias"></output></div><input type="range" id="sBias" min="0.48" max="0.68" step="0.01"></div>
+      <div class="f"><div class="fr"><label for="sMu">Tyre grip coefficient</label><output id="oMu"></output></div><input type="range" id="sMu" min="1.0" max="1.9" step="0.05"><p>1.7 is a dry slick. 1.1 is a damp track.</p></div>
+      <div class="f"><div class="fr"><label for="sFuel">Fuel on board</label><output id="oFuel"></output></div><input type="range" id="sFuel" min="0" max="100" step="5"></div>
+      <div class="togs">
+        <button class="btn" id="gAbs">ABS</button><button class="btn" id="gTc">Traction control</button>
+        <button class="btn" id="gErs">ERS 350 kW</button><button class="btn" id="gAero">Active aero</button>
+        <button class="btn" id="gErsMode" title="Optimal: deploy only below the cut-off speed so the lap is energy-neutral. Full: deploy everywhere until the battery is flat.">ERS optimal</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center"><button class="btn pri" id="bApply">Apply and re-plan</button><span class="note" id="applyNote" style="margin:0"></span></div>
+      <div class="kv" style="margin-top:12px">
+        <div><span>Planned lap</span><b id="kPlan">--</b></div>
+        <div><span>Autopilot lap</span><b id="kRef">--</b></div>
+        <div><span>ERS cut-off</span><b id="kCut">--</b><small>km/h</small></div>
+        <div><span>Cl·A</span><b id="kCla">--</b><small>m²</small></div>
+        <div><span>Cd·A</span><b id="kCda">--</b><small>m²</small></div>
+        <div><span>Mass</span><b id="kMass">--</b><small>kg</small></div>
+      </div>
+      <div class="sec">Setup study <em>plan vs MuJoCo</em></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="swParam" aria-label="Parameter to sweep">
+          <option value="wing">Wing level 1-10</option><option value="mu">Tyre grip 1.1-1.9</option>
+          <option value="fuel">Fuel 0-100 kg</option><option value="brake_bias">Brake bias 50-66 %</option>
+        </select>
+        <button class="btn" id="bSweep">Run study</button><span class="note" id="swNote" style="margin:0"></span>
+      </div>
+      <canvas class="blk" id="cSweep" style="height:190px;margin-top:10px"></canvas>
+      <table id="swTable" style="margin-top:8px"></table>
+      <p class="note">Each row is one full lap driven by the autopilot in MuJoCo on a second simulator in the background. "Plan" is the quasi-steady-state estimate made before the lap. The gap between them is the part of reality the simple model misses.</p>
+    </div>
+    <div class="pane study" id="p-study" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="sec" style="margin:0">How it works</div>
+        <div class="seg" id="lvlSeg"><button data-lvl="plain" aria-pressed="true">Plain words</button><button data-lvl="eng" aria-pressed="false">Engineering</button></div>
+      </div>
+      <div class="clist" id="cList"></div>
+      <canvas class="blk" id="cStudy" style="height:230px"></canvas>
+      <h3 id="stT"></h3><div id="stBody"></div>
+      <div class="live" id="stLive"></div>
+    </div>
+    <div class="pane" id="p-runs" hidden>
+      <div class="sec">Laps this session</div>
+      <table id="lapTable"></table>
+      <p class="note" id="runsNote"></p>
+      <div class="sec">Brake test</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="btKph" aria-label="Entry speed"><option>100</option><option>200</option><option selected>300</option><option>330</option></select>
+        <span class="note" style="margin:0">km/h on the start line</span><button class="btn" id="bBrake">Run</button>
+      </div>
+      <div class="kv" style="margin-top:10px">
+        <div><span>Distance</span><b id="bD">--</b><small>m</small></div>
+        <div><span>Time</span><b id="bT">--</b><small>s</small></div>
+        <div><span>Peak</span><b id="bG">--</b><small>g</small></div>
+        <div><span>Average</span><b id="bA">--</b><small>g</small></div>
+        <div><span>v²/2μg</span><b id="bS">--</b><small>m</small></div>
+        <div><span>Gain from aero</span><b id="bX">--</b><small>m</small></div>
+      </div>
+      <p class="note">The school formula d = v²/2μg assumes constant grip. The car stops shorter because downforce presses the tyres into the road at speed, so the first part of the stop is far harder than μg.</p>
+      <div class="sec">Your own CAD</div>
+      <p class="note">Export the body from nTop or Fusion as <code>body.stl</code> (metres, X forward, Z up, origin on the ground under the mid-wheelbase) and put it in<br><code id="customDir"></code><br>Restart the app. It replaces the body in MuJoCo; wheels, suspension and physics stay. Scale, position and colour go in <code>custom.json</code> (see README).</p>
+    </div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL={bg:css('--bg'),line:css('--line'),line2:css('--line2'),ink:css('--ink'),dim:css('--dim'),faint:css('--faint'),acc:css('--acc'),spd:css('--spd'),thr:css('--thr'),brk:css('--brk'),lat:css('--lat'),ers:css('--ers'),panel:css('--panel')};
+let ST=null, S=null, staticVer=-1, traces=null, sweepData=null, pendingSetup=null, level='plain', concept=0;
+const hist={gg:[]};
+const fmtLap=t=>{if(t==null)return'--';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(3)};
+const fmtSec=t=>t==null?'--':t.toFixed(3);
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});return r.json()}
+const cmd=o=>api('/api/cmd',o).catch(()=>{});
+
+/* ---------- canvas helpers ---------- */
+function prep(c){const dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);return [x,w,h]}
+function txt(x,s,px,py,col,align,font){x.fillStyle=col||COL.dim;x.textAlign=align||'left';x.font=font||'500 11px BSC, sans-serif';x.fillText(s,px,py)}
+function poly(x,pts,col,lw,dash){x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.strokeStyle=col;x.lineWidth=lw||1;x.setLineDash(dash||[]);x.stroke();x.setLineDash([])}
+function arrow(x,x0,y0,x1,y1,col,lw){const a=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0);if(L<2)return;x.strokeStyle=col;x.fillStyle=col;x.lineWidth=lw||2;x.beginPath();x.moveTo(x0,y0);x.lineTo(x1,y1);x.stroke();x.beginPath();x.moveTo(x1,y1);x.lineTo(x1-7*Math.cos(a-.4),y1-7*Math.sin(a-.4));x.lineTo(x1-7*Math.cos(a+.4),y1-7*Math.sin(a+.4));x.fill()}
+
+/* ---------- track map ---------- */
+let mapT=null;
+function mapXform(w,h,pad){const t=S.track;let x0=Math.min(...t.lx,...t.rx),x1=Math.max(...t.lx,...t.rx),y0=Math.min(...t.ly,...t.ry),y1=Math.max(...t.ly,...t.ry);const k=Math.min((w-2*pad)/(x1-x0),(h-2*pad)/(y1-y0));const ox=(w-k*(x1-x0))/2,oy=(h-k*(y1-y0))/2;return p=>[ox+(p[0]-x0)*k,h-oy-(p[1]-y0)*k]}
+function drawMap(){if(!S)return;const [x,w,h]=prep($('cMap'));const T=mapXform(w,h,14),t=S.track,n=t.n;
+  x.beginPath();for(let i=0;i<=n;i++){const p=T([t.lx[i%n],t.ly[i%n]]);i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}for(let i=n;i>=0;i--){const p=T([t.rx[i%n],t.ry[i%n]]);x.lineTo(p[0],p[1])}x.fillStyle='#20262d';x.fill();
+  const v=S.plan.v,vmin=Math.min(...v),vmax=Math.max(...v);
+  for(let i=0;i<n;i++){const a=T([S.line.x[i],S.line.y[i]]),b=T([S.line.x[(i+1)%n],S.line.y[(i+1)%n]]);const ax=S.plan.ax[i];x.strokeStyle=S.plan.open[i]?COL.spd:ax<-3?COL.brk:ax<0.5?COL.lat:COL.thr;x.lineWidth=1.6;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}
+  t.sectors.forEach((si,k)=>{const a=T([t.lx[si],t.ly[si]]),b=T([t.rx[si],t.ry[si]]);poly(x,[a,b],k?COL.dim:COL.ink,k?1:2);const c=T([t.cx[si],t.cy[si]]);txt(x,k?'S'+(k+1):'START',c[0]+8,c[1]-8,COL.dim)});
+  if(ST){const p=T([ST.x,ST.y]);x.fillStyle=COL.acc;x.beginPath();x.arc(p[0],p[1],4.5,0,7);x.fill();x.strokeStyle='#000';x.lineWidth=1;x.stroke()}
+  txt(x,'brake',10,h-8,COL.brk);txt(x,'lift / hold',44,h-8,COL.lat);txt(x,'power',104,h-8,COL.thr);txt(x,'wings open',142,h-8,COL.spd)}
+
+/* ---------- g-g ---------- */
+function drawGG(){const [x,w,h]=prep($('cGG'));const cx=w/2,cy=h/2,R=Math.min(w,h)/2-14,gmax=6;const k=R/gmax;
+  x.strokeStyle=COL.line;x.lineWidth=1;for(let g=2;g<=6;g+=2){x.beginPath();x.arc(cx,cy,g*k,0,7);x.stroke();txt(x,g+' g',cx+3,cy-g*k+11,COL.faint)}
+  poly(x,[[cx-R,cy],[cx+R,cy]],COL.line);poly(x,[[cx,cy-R],[cx,cy+R]],COL.line);
+  if(!ST)return;const lim=(ST.setup.mu*(9.81+ST.downforce/ST.mass))/9.81;x.strokeStyle=COL.acc;x.setLineDash([4,3]);x.beginPath();x.arc(cx,cy,lim*k,0,7);x.stroke();x.setLineDash([]);
+  hist.gg.push([ST.ay/9.81,ST.ax/9.81]);if(hist.gg.length>260)hist.gg.shift();
+  hist.gg.forEach((p,i)=>{x.fillStyle='rgba(111,177,255,'+(0.08+0.5*i/hist.gg.length)+')';x.fillRect(cx-p[0]*k-1,cy-p[1]*k-1,2,2)});
+  const p=hist.gg[hist.gg.length-1];x.fillStyle=COL.ink;x.beginPath();x.arc(cx-p[0]*k,cy-p[1]*k,3.5,0,7);x.fill();
+  txt(x,'accel',cx+4,12,COL.faint);txt(x,'brake',cx+4,h-5,COL.faint);$('ggInfo').textContent='limit '+lim.toFixed(1)+' g'}
+
+/* ---------- tyres ---------- */
+function drawTyre(){const [x,w,h]=prep($('cTyre'));if(!ST)return;const names=['FL','FR','RL','RR'],fz=ST.fz,max=9000;
+  const pos=[[w*0.27,h*0.27],[w*0.73,h*0.27],[w*0.27,h*0.74],[w*0.73,h*0.74]];
+  x.strokeStyle=COL.line2;x.strokeRect(w*0.38,h*0.12,w*0.24,h*0.76);
+  pos.forEach((p,i)=>{const bw=44,bh=60,f=Math.min(1,fz[i]/max);x.strokeStyle=COL.line2;x.strokeRect(p[0]-bw/2,p[1]-bh/2,bw,bh);
+    const sl=Math.abs(ST.slip[i]);x.fillStyle=sl>0.12?COL.brk:sl>0.06?COL.lat:COL.spd;x.fillRect(p[0]-bw/2+1,p[1]+bh/2-1-(bh-2)*f,bw-2,(bh-2)*f);
+    txt(x,names[i],p[0],p[1]-bh/2-4,COL.dim,'center');txt(x,Math.round(fz[i]),p[0],p[1]+4,COL.ink,'center','600 13px BSC, sans-serif');txt(x,'μ '+ST.mu[i].toFixed(2),p[0],p[1]+bh/2+12,COL.faint,'center')})}
+
+/* ---------- strip chart: speed vs distance ---------- */
+function drawStrip(){const [x,w,h]=prep($('cStrip'));if(!S)return;const L=S.track.length,pl=46,pr=12,pt=20,pb=40,W=w-pl-pr,H=h-pt-pb;
+  const X=s=>pl+s/L*W,Y=v=>pt+H-(v*3.6)/360*H;
+  x.strokeStyle=COL.line;x.lineWidth=1;for(let v=0;v<=360;v+=90){const y=pt+H-v/360*H;x.beginPath();x.moveTo(pl,y);x.lineTo(w-pr,y);x.stroke();txt(x,v,pl-6,y+4,COL.faint,'right')}
+  S.track.sectors.forEach((si,k)=>{const sx=X(si*S.track.ds);poly(x,[[sx,pt],[sx,h-8]],COL.line2);txt(x,'S'+(k+1),sx+4,pt+11,COL.faint)});
+  txt(x,'km/h',pl-6,12,COL.faint,'right');
+  const ls=S.line.s,lsc=L/S.line.length;
+  poly(x,S.plan.v.map((v,i)=>[X(ls[i]*lsc),Y(v)]),COL.faint,1,[3,3]);
+  if(S.reference){const r=S.reference;poly(x,r.s.map((s,i)=>[X(s),Y(r.v[i])]),COL.lat,1.2)}
+  if(traces&&traces.laps.length){const l=traces.laps[traces.laps.length-1];poly(x,l.s.map((s,i)=>[X(s),Y(l.v[i])]),'rgba(111,177,255,.4)',1.2)}
+  const cur=traces&&traces.current;
+  if(cur){poly(x,cur.s.map((s,i)=>[X(s),Y(cur.v[i])]),COL.spd,1.8);
+    const by=h-pb+8;cur.s.forEach((s,i)=>{if(i===0)return;const x0=X(cur.s[i-1]),x1=X(s);if(x1<x0)return;x.fillStyle=COL.thr;x.globalAlpha=cur.thr[i];x.fillRect(x0,by,x1-x0+0.6,9);x.fillStyle=COL.brk;x.globalAlpha=cur.brk[i];x.fillRect(x0,by+11,x1-x0+0.6,9);x.globalAlpha=1})}
+  txt(x,'THR',pl-6,h-pb+16,COL.faint,'right');txt(x,'BRK',pl-6,h-pb+27,COL.faint,'right');
+  if(ST){const sx=X(ST.s);poly(x,[[sx,pt],[sx,h-8]],COL.acc,1)}
+  let lx=pl+8;[['plan (QSS)',COL.faint],['autopilot in MuJoCo',COL.lat],['previous lap','rgba(111,177,255,.5)'],['this lap',COL.spd]].forEach(([n,c])=>{x.fillStyle=c;x.fillRect(lx,7,14,2);txt(x,n,lx+19,11,COL.dim);lx+=x.measureText(n).width+44})}
+
+/* ---------- sweep chart ---------- */
+function drawSweep(){const [x,w,h]=prep($('cSweep'));const d=sweepData;if(!d||!d.rows.length){txt(x,'Run a study to compare the plan with MuJoCo across a setup range.',12,24,COL.faint,'left','400 12.5px Barlow, sans-serif');return}
+  const rows=d.rows,ok=rows.filter(r=>r.lap_time!=null),all=rows.flatMap(r=>[r.predicted,r.lap_time].filter(v=>v!=null));const lo=Math.min(...all)-0.4,hi=Math.max(...all)+0.4;
+  const pl=44,pr=14,pt=18,pb=26,W=w-pl-pr,H=h-pt-pb,vals=rows.map(r=>+r.value),v0=Math.min(...vals),v1=Math.max(...vals);
+  const X=v=>pl+(v1===v0?0.5:(v-v0)/(v1-v0))*W,Y=t=>pt+H-(t-lo)/(hi-lo)*H;
+  for(let i=0;i<=4;i++){const t=lo+(hi-lo)*i/4,y=Y(t);poly(x,[[pl,y],[w-pr,y]],COL.line);txt(x,t.toFixed(1),pl-6,y+4,COL.faint,'right')}
+  rows.forEach(r=>txt(x,(+r.value).toFixed(d.param==='wing'||d.param==='fuel'?0:2),X(+r.value),h-8,COL.faint,'center'));
+  poly(x,rows.map(r=>[X(+r.value),Y(r.predicted)]),COL.faint,1.2,[3,3]);
+  poly(x,ok.map(r=>[X(+r.value),Y(r.lap_time)]),COL.spd,1.8);
+  ok.forEach(r=>{x.fillStyle=COL.spd;x.beginPath();x.arc(X(+r.value),Y(r.lap_time),3,0,7);x.fill()});
+  rows.filter(r=>r.lap_time==null).forEach(r=>{txt(x,'×',X(+r.value),pt+12,COL.brk,'center','600 15px BSC')});
+  txt(x,'lap time, s',pl,12,COL.faint);x.fillStyle=COL.spd;x.fillRect(w-190,8,14,2);txt(x,'MuJoCo',w-171,12,COL.dim);x.fillStyle=COL.faint;x.fillRect(w-110,8,14,2);txt(x,'plan',w-91,12,COL.dim)}
+function sweepTable(){const d=sweepData,t=$('swTable');if(!d||!d.rows.length){t.innerHTML='';return}
+  const best=Math.min(...d.rows.filter(r=>r.lap_time!=null).map(r=>r.lap_time));
+  t.innerHTML='<tr><th>'+d.param+'</th><th>Plan</th><th>MuJoCo</th><th>Gap</th><th>Vmax</th><th>Vmin</th></tr>'+d.rows.map(r=>r.lap_time==null?`<tr><td>${r.value}</td><td>${r.predicted.toFixed(2)}</td><td class="bad" colspan="4">lost control</td></tr>`:`<tr class="${r.lap_time===best?'best':''}"><td>${r.value}</td><td>${r.predicted.toFixed(2)}</td><td>${r.lap_time.toFixed(2)}</td><td>${(r.lap_time-r.predicted>=0?'+':'')+(r.lap_time-r.predicted).toFixed(2)}</td><td>${r.v_max.toFixed(0)}</td><td>${r.v_min.toFixed(0)}</td></tr>`).join('')}
+
+/* ---------- study: concepts with live, animated diagrams ---------- */
+function carSide(x,cx,gy,sc,pitch){x.save();x.translate(cx,gy-0.36*sc);x.rotate(pitch||0);x.fillStyle='#2a323b';x.beginPath();x.moveTo(2.8*sc,0.1*sc);x.lineTo(1.2*sc,-0.14*sc);x.lineTo(0.3*sc,-0.3*sc);x.lineTo(-0.3*sc,-0.58*sc);x.lineTo(-1.9*sc,-0.1*sc);x.lineTo(-2.1*sc,0.14*sc);x.lineTo(2.6*sc,0.2*sc);x.closePath();x.fill();
+  x.fillStyle='#3a444f';x.fillRect(-2.3*sc,-0.62*sc,0.5*sc,0.06*sc);x.fillRect(2.3*sc,0.14*sc,0.6*sc,0.05*sc);x.restore();
+  [1.7,-1.7].forEach(wx=>{x.fillStyle='#0b0d0f';x.beginPath();x.arc(cx+wx*sc,gy-0.36*sc,0.36*sc,0,7);x.fill();x.strokeStyle=COL.line2;x.lineWidth=1;x.stroke()})}
+const CONCEPTS=[
+{n:'Rigid bodies and joints',
+ plain:'The car in the computer is 13 solid pieces joined together. The body can go anywhere. Each wheel can move up and down on a spring, spin, and the front two can turn. MuJoCo is the part of the program that works out, a thousand times every second, where every piece goes next.',
+ eng:'MJCF tree: chassis on a free joint (6 DoF), four hubs on slide joints (suspension, stiffness + damping + springref for static preload), front knuckles on steer hinges driven by position actuators, four wheels on spin hinges driven by torque motors. 16 DoF total, 1 kHz, implicitfast integrator, elliptic friction cones.',
+ eq:'nq = 7 + 4 + 2 + 4 = 17   nv = 6 + 4 + 2 + 4 = 16\nM(q) v̇ + c(q,v) = τ + Jᵀ f_contact',
+ live:s=>[['Susp FL',(s.susp[0]*1000).toFixed(1)+' mm'],['Susp RL',(s.susp[2]*1000).toFixed(1)+' mm'],['Steer',(s.steer_rad*57.3).toFixed(1)+'°'],['Sim speed',s.rtf.toFixed(2)+'× real time']],
+ draw(x,w,h,t,s){const gy=h-40,sc=46,cx=w/2;const sus=s?s.susp:[0,0,0,0];poly(x,[[20,gy],[w-20,gy]],COL.line2);carSide(x,cx,gy,sc,0);
+   [[1.7,sus[0],'slide'],[-1.7,sus[2],'slide']].forEach(([wx,q])=>{const px=cx+wx*sc,py=gy-0.36*sc;const amp=6+q*400;x.strokeStyle=COL.acc;x.lineWidth=1.5;x.beginPath();for(let i=0;i<=8;i++){const yy=py-0.36*sc-4-i*4,xx=px+(i%2?5:-5);i?x.lineTo(xx,yy):x.moveTo(px,yy)}x.stroke();
+     const a=t*4+(s?s.v*0.3:0);x.strokeStyle=COL.spd;x.beginPath();x.moveTo(px,py);x.lineTo(px+0.3*sc*Math.cos(a),py+0.3*sc*Math.sin(a));x.stroke()});
+   txt(x,'free joint: 6 DoF',cx-20,gy-0.36*sc-52,COL.ink,'center');txt(x,'slide = suspension',cx+1.7*sc,gy-0.36*sc-62,COL.acc,'center');txt(x,'hinge = wheel spin',cx-1.7*sc,gy+18,COL.spd,'center');txt(x,'hinge = steering',cx+1.7*sc,gy+18,COL.spd,'center')}},
+{n:'Tyre grip and the friction circle',
+ plain:'A tyre can only push so hard on the road before it slides. It can use that push to brake, to speed up, or to turn, but the total is limited. Brake and turn at the same time and each one gets less. The dashed ring is the limit. The white dot is what the car is doing right now.',
+ eng:'Coulomb limit on the resultant: √(Fx²+Fy²) ≤ μ Fz. MuJoCo enforces it with an elliptic friction cone per contact. μ is updated every 5 ms for load sensitivity, μ = μ₀(1 − 0.045(Fz/Fz₀ − 1)), and for the surface (run-off 0.95, grass 0.55).',
+ eq:'a_max(v) = μ ( g + ½ρ C_L A v² / m )\n(a_x / a_max)² + (a_y / a_max)² ≤ 1',
+ live:s=>[['Limit now',((s.setup.mu*(9.81+s.downforce/s.mass))/9.81).toFixed(2)+' g'],['Using',(Math.hypot(s.ax,s.ay)/9.81).toFixed(2)+' g'],['Max slip',Math.max(...s.slip.map(Math.abs)).toFixed(3)]],
+ draw(x,w,h,t,s){const cx=w/2,cy=h/2,R=h/2-22;const lim=s?(s.setup.mu*(9.81+s.downforce/s.mass))/9.81:1.7,k=R/6;x.strokeStyle=COL.line;for(let g=2;g<=6;g+=2){x.beginPath();x.arc(cx,cy,g*k,0,7);x.stroke()}
+   x.strokeStyle=COL.acc;x.setLineDash([4,3]);x.beginPath();x.arc(cx,cy,lim*k,0,7);x.stroke();x.setLineDash([]);
+   const ax=s?s.ax/9.81:Math.sin(t)*1.2,ay=s?s.ay/9.81:Math.cos(t)*1.2;arrow(x,cx,cy,cx,cy-ax*k,ax<0?COL.brk:COL.thr,2.5);arrow(x,cx,cy,cx-ay*k,cy,COL.lat,2.5);arrow(x,cx,cy,cx-ay*k,cy-ax*k,COL.ink,1.5);
+   txt(x,'grip limit grows with speed (downforce)',cx,14,COL.acc,'center');txt(x,'brake / accelerate',cx+8,cy-R+4,COL.dim);txt(x,'turn',cx+R-22,cy-6,COL.lat)}},
+{n:'Downforce and drag',
+ plain:'The wings are upside-down aeroplane wings. Instead of lifting the car they push it into the road, and the faster it goes the harder they push. More push means more grip in corners. The price is drag: air that holds the car back on the straights. On straights the wings open to cut drag.',
+ eng:'External wrench on the chassis each control step (xfrc_applied): downforce along −z_body at the centre of pressure (44 % front), drag opposite the velocity. Straight mode scales C_L A by 0.52 and C_D A by 0.66 with a 0.3 s flap transit. Mild ground-effect gain with rear ride height.',
+ eq:'F_down = ½ ρ C_L A v²      F_drag = ½ ρ C_D A v²\nρ = 1.20 kg/m³',
+ live:s=>[['Downforce',Math.round(s.downforce)+' N'],['= car weights',(s.downforce/(s.mass*9.81)).toFixed(2)+' ×'],['Drag',Math.round(s.drag)+' N'],['Cl·A now',s.cla_now.toFixed(2)+' m²'],['Wings',s.straight>0.5?'open':'closed']],
+ draw(x,w,h,t,s){const gy=h-34,sc=44,cx=w/2;poly(x,[[20,gy],[w-20,gy]],COL.line2);const v=s?s.v:60+30*Math.sin(t);
+   x.strokeStyle='rgba(111,177,255,.35)';x.lineWidth=1;for(let i=0;i<7;i++){const y=gy-20-i*22,off=((t*(40+v*4))%60);for(let k=-1;k<9;k++){const xx=w-20-k*60-off;if(xx<20||xx>w-20)continue;x.beginPath();x.moveTo(xx,y);x.lineTo(xx-22,y);x.stroke()}}
+   carSide(x,cx,gy,sc,0);const df=s?s.downforce:0.5*1.2*3.6*v*v,dr=s?s.drag:0.5*1.2*1.2*v*v;const k=70/20000;
+   arrow(x,cx+2.5*sc,gy-0.5*sc-df*0.44*k-6,cx+2.5*sc,gy-0.5*sc,COL.acc,3);arrow(x,cx-2.05*sc,gy-0.95*sc-df*0.56*k-6,cx-2.05*sc,gy-0.95*sc,COL.acc,3);
+   arrow(x,cx-0.2*sc,gy-0.9*sc,cx-0.2*sc-dr*k*1.4-4,gy-0.9*sc,COL.brk,3);txt(x,'downforce',cx+2.5*sc+8,gy-0.5*sc-30,COL.acc);txt(x,'drag',cx-0.2*sc-30,gy-0.9*sc-8,COL.brk);txt(x,Math.round(v*3.6)+' km/h',w-24,16,COL.ink,'right','600 14px BSC')}},
+{n:'Load transfer',
+ plain:'When you brake, the car leans on its front tyres, like you lean forward in a bus that stops. When you speed up it leans on the rears. A tyre with more weight on it grips more, so brakes are stronger at the front and the engine pushes through the rear.',
+ eng:'Longitudinal transfer ΔFz = m aₓ h_cg / L is not coded anywhere: it emerges from the multibody dynamics and shows up in the contact forces read back with mj_contactForce. Those loads feed the model-based traction and ABS limits (torque ≤ 0.97 μ Fz r).',
+ eq:'ΔF_z = m · a_x · h_cg / L      h_cg = 0.28 m, L = 3.40 m\nbrake bias sets how the pedal is split front / rear',
+ live:s=>[['Front axle',Math.round(s.fz[0]+s.fz[1])+' N'],['Rear axle',Math.round(s.fz[2]+s.fz[3])+' N'],['Front share',(100*(s.fz[0]+s.fz[1])/Math.max(1,s.fz.reduce((a,b)=>a+b))).toFixed(0)+' %'],['Long. g',(s.ax/9.81).toFixed(2)]],
+ draw(x,w,h,t,s){const gy=h-58,sc=44,cx=w/2;poly(x,[[20,gy],[w-20,gy]],COL.line2);const ax=s?s.ax/9.81:2.5*Math.sin(t*1.3);carSide(x,cx,gy,sc,ax*0.012);
+   const f=s?s.fz[0]+s.fz[1]:3500-ax*500,r=s?s.fz[2]+s.fz[3]:4300+ax*500,k=40/9000;
+   x.fillStyle=COL.spd;x.fillRect(cx+1.7*sc-12,gy+8,24,f*k);x.fillRect(cx-1.7*sc-12,gy+8,24,r*k);txt(x,Math.round(f)+' N',cx+1.7*sc,gy+22+f*k,COL.ink,'center');txt(x,Math.round(r)+' N',cx-1.7*sc,gy+22+r*k,COL.ink,'center');
+   arrow(x,cx-8,gy-1.1*sc,cx-8+ax*26,gy-1.1*sc,ax<0?COL.brk:COL.thr,3);txt(x,ax<0?'braking':'accelerating',cx,gy-1.1*sc-10,COL.dim,'center')}},
+{n:'Power unit, battery and the cut-off speed',
+ plain:'The car has an engine and an electric motor with a small battery. The battery refills when the car brakes. It cannot run the motor all lap, so the program decides where the electric push helps most: right after slow corners. Above a certain speed it switches off to save energy. That speed is chosen so the battery ends the lap as full as it started.',
+ eng:'400 kW ICE + 350 kW MGU-K, 4 MJ store. Time gained per joule falls as 1/(m v³), so deployment is cut above v_cut. v_cut is found by bisection on the QSS lap so that Σ deploy = Σ regen (0.85 × rear-axle brake power, capped at 350 kW). A proportional SoC regulator trims v_cut in the loop.',
+ eq:'F_drive = min( F_max , (P_ice + P_ers(v)) / v )\nP_ers = 350 kW if v < v_cut, tapering to 0 by 345 km/h',
+ live:s=>[['Battery',(s.soc*100).toFixed(0)+' %'],['ERS now',s.ers_kw.toFixed(0)+' kW'],['Cut-off',s.v_cut.toFixed(0)+' km/h'],['Wheel power',(s.power/1000).toFixed(0)+' kW']],
+ draw(x,w,h,t,s){const pl=40,pr=14,pt=18,pb=28,W=w-pl-pr,H=h-pt-pb;const vc=s?s.v_cut/3.6:67;const X=v=>pl+v/100*W,Y=f=>pt+H-f/14000*H;
+   for(let f=0;f<=14000;f+=3500){poly(x,[[pl,Y(f)],[w-pr,Y(f)]],COL.line);txt(x,(f/1000).toFixed(1),pl-5,Y(f)+4,COL.faint,'right')}for(let v=0;v<=100;v+=25)txt(x,Math.round(v*3.6),X(v),h-10,COL.faint,'center');
+   const F=(v,e)=>Math.min(13500,(400e3+(e&&v<vc?350e3*Math.min(1,Math.max(0,(95.8-v)/15.3)):0))/Math.max(v,6));const a=[],b=[];for(let v=1;v<=100;v+=1){a.push([X(v),Y(F(v,0))]);b.push([X(v),Y(F(v,1))])}
+   poly(x,a,COL.dim,1.5);poly(x,b,COL.ers,2);poly(x,[[X(vc),pt],[X(vc),pt+H]],COL.acc,1,[4,3]);txt(x,'cut-off',X(vc)+5,pt+12,COL.acc);
+   if(s){x.fillStyle=COL.ink;x.beginPath();x.arc(X(s.v),Y(F(s.v,s.soc>0.01)),4,0,7);x.fill()}txt(x,'drive force, kN  vs  km/h',pl,12,COL.faint);txt(x,'engine only',w-pr,Y(F(60,0))+14,COL.dim,'right');txt(x,'engine + battery',X(30),Y(11500),COL.ers)}},
+{n:'Brakes, ABS and traction control',
+ plain:'Push the brake too hard and a wheel stops turning while the car is still moving. A sliding tyre grips less and you cannot steer. ABS watches each wheel and lets go a little, many times a second, to keep it rolling. Traction control does the same job for the engine so the rear wheels do not spin.',
+ eng:'Slip ratio κ = (ωr − vₓ)/|vₓ| per wheel. Two layers: feed-forward torque cap 0.97 μ Fz r from measured load, then slip feedback (ABS releases below κ = −0.10, TC integrates trim above κ = 0.08). Drive torque has a 25 ms lag; rear wheels carry 0.9 kg·m² reflected driveline inertia. Switch ABS off in Setup and compare the lap time and the slip trace.',
+ eq:'κ = (ω r − v_x) / |v_x|\nT_brake,k ≤ 0.97 · μ_k · F_z,k · r',
+ live:s=>[['Slip FL',s.slip[0].toFixed(3)],['Slip RL',s.slip[2].toFixed(3)],['ABS',s.abs?'working':'idle'],['TC',s.tc?'working':'idle']],
+ draw(x,w,h,t,s){const pl=36,pr=14,pt=18,pb=26,W=w-pl-pr,H=h-pt-pb;const X=k=>pl+(k+0.3)/0.6*W,Y=m=>pt+H/2-m*H/2*0.9;poly(x,[[pl,Y(0)],[w-pr,Y(0)]],COL.line2);poly(x,[[X(0),pt],[X(0),pt+H]],COL.line2);
+   const mu=k=>Math.sin(1.5*Math.atan(14*k));const c=[];for(let k=-0.3;k<=0.3;k+=0.005)c.push([X(k),Y(mu(k))]);poly(x,c,COL.dim,1.5);
+   x.fillStyle='rgba(70,192,134,.12)';x.fillRect(X(-0.1),pt,X(0.08)-X(-0.1),H);txt(x,'controllers keep the tyre in this band',X(-0.01),pt+12,COL.thr,'center');
+   const sl=s?s.slip:[0,0,Math.sin(t)*0.12,Math.sin(t)*0.12];sl.forEach((k,i)=>{const kk=Math.max(-0.3,Math.min(0.3,k));x.fillStyle=i<2?COL.spd:COL.acc;x.beginPath();x.arc(X(kk),Y(mu(kk)),4,0,7);x.fill()});
+   txt(x,'grip used',pl+2,pt+26,COL.faint);txt(x,'slip ratio: locked ←   → spinning',w/2,h-8,COL.faint,'center');txt(x,'front',w-pr-70,h-pb-6,COL.spd);txt(x,'rear',w-pr-30,h-pb-6,COL.acc)}},
+{n:'The racing line',
+ plain:'The fastest way round a corner is not the middle of the road. Start wide, cut close to the inside, finish wide. That makes the bend gentler, and a gentler bend can be taken faster. The program tries millions of tiny changes to the line and keeps the one with the least bending in total.',
+ eng:'Minimum-curvature line. Path p_i = c_i + n_i·N_i with one lateral offset n_i per 4 m station (989 unknowns). The discrete second derivative is linear in n, so Σκ² is a quadratic ½nᵀHn + gᵀn with box constraints |n_i| ≤ w − margin. Solved by ADMM with one pre-factorised (H + ρI), three re-linearisations.',
+ eq:'min_n  Σ |D₂ (c + N n)|²   s.t.  |n_i| ≤ 5.2 m\nn ← (H+ρI)⁻¹(ρ(z−u) − g);  z ← clip(n+u);  u ← u + n − z',
+ live:s=>[['Offset here',S?S.line.offset[s.station].toFixed(2)+' m':'--'],['Curvature',(s.kappa*1000).toFixed(2)+' /km'],['Radius',Math.abs(s.kappa)>1e-4?(1/Math.abs(s.kappa)).toFixed(0)+' m':'straight']],
+ draw(x,w,h,t,s){if(!S)return;const tr=S.track,n=tr.n,i0=s?s.station:Math.floor(t*12)%n,span=70,pts=[];for(let k=-20;k<span;k++)pts.push((i0+k+n)%n);
+   const xs=pts.flatMap(i=>[tr.lx[i],tr.rx[i]]),ys=pts.flatMap(i=>[tr.ly[i],tr.ry[i]]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),k=Math.min((w-30)/(x1-x0||1),(h-30)/(y1-y0||1)),ox=(w-k*(x1-x0))/2,oy=(h-k*(y1-y0))/2;const T=(a,b)=>[ox+(a-x0)*k,h-oy-(b-y0)*k];
+   x.beginPath();pts.forEach((i,j)=>{const p=T(tr.lx[i],tr.ly[i]);j?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])});[...pts].reverse().forEach(i=>{const p=T(tr.rx[i],tr.ry[i]);x.lineTo(p[0],p[1])});x.fillStyle='#20262d';x.fill();
+   poly(x,pts.map(i=>T(tr.cx[i],tr.cy[i])),COL.faint,1,[4,4]);poly(x,pts.map(i=>T(S.line.x[i],S.line.y[i])),COL.acc,2);
+   if(s){const p=T(s.x,s.y);x.fillStyle=COL.ink;x.beginPath();x.arc(p[0],p[1],4,0,7);x.fill()}txt(x,'centre line',12,16,COL.faint);txt(x,'minimum-curvature line',80,16,COL.acc)}},
+{n:'Planning the speed for a whole lap',
+ plain:'Before the car moves, the program works out the fastest safe speed at every 4 metres of the track. First: how fast can each corner be taken? Then, going forwards: how quickly can the car build speed out of each corner? Then, going backwards from each corner: where is the last moment to brake? The lowest of the three is the plan.',
+ eng:'Quasi-steady-state lap simulation. (1) Corner ceiling from m v² κ = μ(mg + ½ρC_LAv²). (2) Forward pass with drive force limited by power, rear-axle traction and the friction ellipse. (3) Backward pass with tyre + drag deceleration. Lap time = Σ ds/v. The plan runs at 93 % grip so the tracking controller has margin.',
+ eq:'v_corner = √( μ m g / (m|κ| − μ ½ρ C_L A) )\nv_{i+1}² = v_i² + 2 a_x(v_i, κ_i) ds   forward, then backward',
+ live:s=>[['Plan here',(s.v_target*3.6).toFixed(0)+' km/h'],['Actual',s.kph.toFixed(0)+' km/h'],['Plan lap',fmtLap(s.predicted)],['MuJoCo lap',fmtLap(s.ref_lap)]],
+ draw(x,w,h,t,s){if(!S)return;const pl=34,pr=10,pt=18,pb=18,W=w-pl-pr,H=h-pt-pb,n=S.track.n,v=S.plan.v,kap=S.line.kappa;const mu=(ST?ST.setup.mu:1.7)*0.93,m=ST?ST.mass:798,kdf=0.6*(ST?ST.cla:3.6);
+   const X=i=>pl+i/n*W,Y=u=>pt+H-Math.min(u,100)/100*H;const ceil=[];for(let i=0;i<n;i+=2){const d=m*Math.abs(kap[i])-mu*kdf;ceil.push([X(i),Y(d>1e-9?Math.sqrt(mu*m*9.81/d):100)])}
+   poly(x,ceil,COL.faint,1);const ph=(t*0.22)%1,cut=Math.floor(ph*n);const pts=[];for(let i=0;i<cut;i+=2)pts.push([X(i),Y(v[i])]);poly(x,pts,COL.acc,1.8);poly(x,[[X(cut),pt],[X(cut),pt+H]],COL.line2);
+   if(s)poly(x,[[X(s.station),pt],[X(s.station),pt+H]],COL.spd,1);txt(x,'corner ceiling',pl+4,12,COL.faint);txt(x,'planned speed',pl+90,12,COL.acc);txt(x,'360',pl-4,pt+8,COL.faint,'right');txt(x,'0',pl-4,pt+H,COL.faint,'right')}},
+{n:'The autopilot',
+ plain:'The autopilot is a driver made of rules. It looks at two things many times a second: how far am I from the line, and am I pointing along it? It turns the wheel to fix both. It also looks ahead at the planned speed and presses the accelerator or brake to match. Press M while driving and it takes over from wherever you are.',
+ eng:'Lateral: δ = atan(Lκ) + k_us v²κ (feed-forward) − 1.25 e_ψ − atan(2.4 e_y / (6 + 0.5v)) − k_i∫e_y − 0.03(ψ̇ − vκ), rate-limited. Longitudinal: preview 0.16 v, a_des = (v_t² − v²)/2d + 1.4(v_plan − v) mapped to throttle or brake through the available force. Same structure as a path-tracking controller on any autonomous vehicle; a Gymnasium environment (bpl/gym_env.py) exposes the same car for RL.',
+ eq:'δ = δ_ff(κ) − k_ψ e_ψ − atan( k_y e_y / (v₀ + k_v v) )\na_des = (v_t² − v²) / (2 d_look) + k_p (v_plan − v)',
+ live:s=>[['Cross-track',s.lat_line.toFixed(2)+' m'],['Heading err',(s.e_psi*57.3).toFixed(2)+'°'],['Speed err',(s.kph-s.v_target*3.6).toFixed(1)+' km/h'],['Mode',s.mode]],
+ draw(x,w,h,t,s){const cy=h/2+10;const ey=s?s.lat_line:Math.sin(t)*1.2,ep=s?s.e_psi:Math.cos(t)*0.08;const pts=[];for(let i=0;i<=40;i++)pts.push([30+i*(w-60)/40,cy-18*Math.sin(i/40*2.2)]);poly(x,pts,COL.acc,2);
+   const cx=w*0.38,py=cy-18*Math.sin(0.38*2.2)-Math.max(-3,Math.min(3,ey))*22;x.save();x.translate(cx,py);x.rotate(-ep*3-0.25);x.fillStyle='#3a444f';x.fillRect(-34,-10,68,20);x.fillStyle=COL.ink;x.fillRect(26,-10,8,20);x.restore();
+   arrow(x,cx,cy-18*Math.sin(0.38*2.2),cx,py,COL.spd,2);txt(x,'e_y = '+ey.toFixed(2)+' m',cx+10,(py+cy)/2-8,COL.spd);txt(x,'e_ψ = '+(ep*57.3).toFixed(1)+'°',cx+44,py-16,COL.lat);
+   const lx=w*0.72,ly=cy-18*Math.sin(0.72*2.2);x.strokeStyle=COL.thr;x.setLineDash([3,3]);x.beginPath();x.moveTo(cx,py);x.lineTo(lx,ly);x.stroke();x.setLineDash([]);x.fillStyle=COL.thr;x.beginPath();x.arc(lx,ly,4,0,7);x.fill();txt(x,'look-ahead: planned speed',lx,ly-12,COL.thr,'center');txt(x,'racing line',34,cy+34,COL.acc)}},
+{n:'Plan versus MuJoCo: validation',
+ plain:'The plan is made with simple sums. MuJoCo is the careful version with springs, tyres and spinning wheels. If both give nearly the same lap time, you can trust both. If they disagree, the difference tells you what the simple sums left out. Engineers do this all the time: guess with a quick model, then check with a detailed one.',
+ eng:'The QSS model has no transients: no weight-transfer dynamics, no yaw inertia, no actuator lag, no tracking error. The multibody lap is typically 1.5 % slower. Run a setup study to see the gap stay constant while both models move together, which is the property that makes the fast model usable for optimisation. The same loop (reduced model → full sim → hardware) is how sim-to-real work is validated.',
+ eq:'gap = t_MuJoCo − t_plan ≈ +1.0 s  (≈ 1.5 %)\noptimum wing level agrees between both models',
+ live:s=>[['Plan',fmtLap(s.predicted)],['MuJoCo',fmtLap(s.ref_lap)],['Gap',s.ref_lap?((s.ref_lap-s.predicted)>=0?'+':'')+(s.ref_lap-s.predicted).toFixed(2)+' s':'--'],['Your best',fmtLap(s.best_lap)]],
+ draw(x,w,h,t,s){const rows=[['Plan (QSS)',s?s.predicted:64,COL.faint],['Autopilot in MuJoCo',s&&s.ref_lap?s.ref_lap:null,COL.lat],['Your best lap',s&&s.best_lap?s.best_lap:null,COL.spd]];const vals=rows.map(r=>r[1]).filter(v=>v),lo=Math.min(...vals)-3,hi=Math.max(...vals)+1;
+   rows.forEach((r,i)=>{const y=40+i*56;txt(x,r[0],16,y-8,COL.dim,'left','500 12.5px BSC');if(!r[1]){txt(x,'not set yet',16,y+14,COL.faint);return}const bw=(w-110)*(r[1]-lo)/(hi-lo)*Math.min(1,t*0.9);x.fillStyle=r[2];x.fillRect(16,y,Math.max(2,bw),20);txt(x,fmtLap(r[1]),22+Math.max(2,bw),y+15,COL.ink,'left','600 14px BSC')})}}
+];
+function buildStudy(){const cl=$('cList');cl.innerHTML=CONCEPTS.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===concept}"><i>${String(i+1).padStart(2,'0')}</i>${c.n}</button>`).join('');cl.onclick=e=>{const b=e.target.closest('button');if(!b)return;concept=+b.dataset.i;studyT0=performance.now();buildStudy()};
+  const c=CONCEPTS[concept];$('stT').textContent=c.n;$('stBody').innerHTML=level==='plain'?`<p>${c.plain}</p>`:`<p>${c.eng}</p><code class="eq">${c.eq}</code>`}
+let studyT0=performance.now();
+function drawStudy(){const c=CONCEPTS[concept];const [x,w,h]=prep($('cStudy'));try{c.draw(x,w,h,(performance.now()-studyT0)/1000,ST)}catch(e){}
+  if(ST)$('stLive').innerHTML=c.live(ST).map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}
+
+/* ---------- setup ---------- */
+const TOG={gAbs:'abs',gTc:'tc',gErs:'ers',gAero:'active_aero'};
+function aero(w){const u=(w-1)/9;return [2.2+3.1*u-0.9*u*u,0.86+0.22*u+0.92*u*u]}
+function setupUI(force){if(!ST)return;if(!pendingSetup||force)pendingSetup=Object.assign({},ST.setup);const p=pendingSetup;
+  $('sWing').value=p.wing;$('oWing').textContent=p.wing;const [cl,cd]=aero(p.wing);$('pWing').textContent=`Cl·A ${cl.toFixed(2)} m², Cd·A ${cd.toFixed(2)} m². Efficiency ${(cl/cd).toFixed(2)}.`;
+  $('sBias').value=p.brake_bias;$('oBias').textContent=(p.brake_bias*100).toFixed(0)+' %';$('sMu').value=p.mu;$('oMu').textContent=(+p.mu).toFixed(2);$('sFuel').value=p.fuel;$('oFuel').textContent=p.fuel+' kg';
+  for(const id in TOG)$(id).setAttribute('aria-pressed',!!p[TOG[id]]);$('gErsMode').textContent=p.ers_mode==='full'?'ERS deploy: full':'ERS deploy: optimal';
+  const dirty=JSON.stringify(p)!==JSON.stringify(ST.setup);$('applyNote').textContent=dirty?'Not applied yet':'';}
+['sWing','sBias','sMu','sFuel'].forEach(id=>$(id).addEventListener('input',e=>{const k={sWing:'wing',sBias:'brake_bias',sMu:'mu',sFuel:'fuel'}[id];pendingSetup[k]=+e.target.value;setupUI()}));
+for(const id in TOG)$(id).onclick=()=>{pendingSetup[TOG[id]]=!pendingSetup[TOG[id]];setupUI()};
+$('gErsMode').onclick=()=>{pendingSetup.ers_mode=pendingSetup.ers_mode==='full'?'optimal':'full';setupUI()};
+$('bApply').onclick=async()=>{$('applyNote').textContent='Re-planning…';await cmd({cmd:'setup',values:pendingSetup});setTimeout(()=>{pendingSetup=null;setupUI(true)},500)};
+const SWEEPS={wing:[1,2,3,4,5,6,7,8,9,10],mu:[1.1,1.3,1.5,1.7,1.9],fuel:[0,25,50,75,100],brake_bias:[0.5,0.54,0.58,0.62,0.66]};
+$('bSweep').onclick=()=>{const p=$('swParam').value;cmd({cmd:'sweep',param:p,values:SWEEPS[p]});$('swNote').textContent='Starting…'};
+
+/* ---------- controls ---------- */
+const keys={};let lastSent='';
+function sendInput(){const up=keys.KeyW||keys.ArrowUp,dn=keys.KeyS||keys.ArrowDown,l=keys.KeyA||keys.ArrowLeft,r=keys.KeyD||keys.ArrowRight;const o={throttle:up?1:0,brake:dn?1:0,steer:(l?1:0)-(r?1:0),straight:!!keys.Space};const s=JSON.stringify(o);if(s!==lastSent){lastSent=s;api('/api/input',o).catch(()=>{})}}
+const DRIVE=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'];
+addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(DRIVE.includes(e.code)){e.preventDefault();keys[e.code]=true;sendInput();return}if(e.repeat)return;
+  if(e.code==='KeyR')cmd({cmd:'reset'});else if(e.code==='KeyC')cmd({cmd:'camera'});else if(e.code==='KeyP')cmd({cmd:'pause'});else if(e.code==='KeyM')cmd({cmd:'mode',mode:ST&&ST.mode==='auto'?'drive':'auto'});else if(e.code==='KeyL')cmd({cmd:'overlay',line:!(ST&&ST.show_line)});else if(e.code==='KeyG')cmd({cmd:'overlay',ghost:!(ST&&ST.show_ghost)})});
+addEventListener('keyup',e=>{if(DRIVE.includes(e.code)){keys[e.code]=false;sendInput()}});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sendInput()});
+setInterval(()=>{lastSent='';sendInput()},400);
+$('modeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mode==='brake')cmd({cmd:'brake_test',kph:+$('btKph').value});else cmd({cmd:'mode',mode:b.dataset.mode})};
+$('bReset').onclick=()=>cmd({cmd:'reset'});$('bPause').onclick=()=>cmd({cmd:'pause'});
+$('bLine').onclick=()=>cmd({cmd:'overlay',line:!(ST&&ST.show_line)});$('bGhost').onclick=()=>cmd({cmd:'overlay',ghost:!(ST&&ST.show_ghost)});
+$('bShadow').onclick=()=>cmd({cmd:'overlay',shadows:!(ST&&ST.shadows)});
+$('bBrake').onclick=()=>cmd({cmd:'brake_test',kph:+$('btKph').value});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(o=>o.setAttribute('aria-selected',o===b));['tele','setup','study','runs'].forEach(t=>$('p-'+t).hidden=t!==b.dataset.tab);if(b.dataset.tab==='setup')setupUI()});
+$('lvlSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;level=b.dataset.lvl;[...$('lvlSeg').children].forEach(o=>o.setAttribute('aria-pressed',o===b));buildStudy()};
+
+/* ---------- polling ---------- */
+function ui(){const s=ST;if(!s)return;
+  $('hSpeed').textContent=Math.round(s.kph);$('hThr').style.height=(s.throttle*100)+'%';$('hBrk').style.height=(s.brake*100)+'%';$('hSteer').style.left=(50-s.steer*50)+'%';$('hSoc').style.width=(s.soc*100)+'%';
+  $('lAbs').classList.toggle('on',s.abs);$('lTc').classList.toggle('on',s.tc);$('lAero').classList.toggle('on',s.straight>0.5);$('lOff').classList.toggle('on',s.offtrack);$('lOff').style.visibility=s.offtrack||!s.valid?'visible':'hidden';$('lOff').textContent=s.offtrack?'OFF TRACK':'LAP INVALID';if(!s.offtrack&&!s.valid)$('lOff').classList.add('on');
+  $('tLap').textContent=s.lap+1;$('tCur').textContent=fmtLap(s.lap_time);$('hCur').textContent=fmtLap(s.lap_time).slice(0,-2);
+  $('tDelta').textContent=s.delta==null?'--':(s.delta>=0?'+':'')+s.delta.toFixed(2);$('tDelta').style.color=s.delta==null?'':s.delta<=0?COL.thr:COL.brk;
+  $('tLast').textContent=fmtLap(s.last_lap);$('tBest').textContent=fmtLap(s.best_lap);$('tRef').textContent=(s.ref_lap?fmtLap(s.ref_lap):s.ref_status==='running'?'driving…':'--')+' / '+fmtLap(s.predicted);
+  ['hS1','hS2','hS3'].forEach((id,i)=>{$(id).textContent=fmtSec(s.sectors[i]);$(id).style.color=s.sector===i?COL.acc:''});
+  [...$('modeSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===s.mode));[...$('camSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===s.camera));
+  $('bLine').setAttribute('aria-pressed',s.show_line);$('bGhost').setAttribute('aria-pressed',s.show_ghost);$('bShadow').setAttribute('aria-pressed',s.shadows);$('bPause').setAttribute('aria-pressed',s.paused);
+  $('engine').className='chip';$('engine').lastElementChild.textContent=`MuJoCo ${S?S.mujoco:''} · 1 kHz · ${s.rtf.toFixed(2)}× · render ${s.render_ms.toFixed(0)} ms`;
+  $('kDf').textContent=Math.round(s.downforce);$('kDr').textContent=Math.round(s.drag);$('kPw').textContent=Math.round(s.power/1000);$('kAx').textContent=(s.ax/9.81).toFixed(2);$('kAy').textContent=(s.ay/9.81).toFixed(2);$('kSoc').textContent=(s.soc*100).toFixed(0);$('kErs').textContent=s.ers_kw.toFixed(0);$('kLat').textContent=s.lat_line.toFixed(2);$('kVt').textContent=Math.round(s.v_target*3.6);
+  $('kPlan').textContent=fmtLap(s.predicted);$('kRef').textContent=s.ref_lap?fmtLap(s.ref_lap):s.ref_status==='running'?'driving…':'--';$('kCut').textContent=s.setup.ers?s.v_cut.toFixed(0):'off';$('kCla').textContent=s.cla.toFixed(2);$('kCda').textContent=s.cda.toFixed(2);$('kMass').textContent=s.mass.toFixed(0);
+  $('setInfo').textContent='wing '+s.setup.wing+' · μ '+(+s.setup.mu).toFixed(2);
+  const info=s.mode==='auto'?`<b>Autopilot</b> is following the plan. Line error ${Math.abs(s.lat_line).toFixed(2)} m. Press <b>M</b> to take over.`:s.mode==='brake'?`<b>Brake test</b>: ${s.brake_phase==='approach'?'holding speed to the start line':s.brake_phase==='brake'?'full pedal':'complete'}`:(s.kph<2&&s.lap===0&&s.lap_time<0.1?'<b>You drive.</b> W or ↑ to go. The blue ghost is the autopilot’s lap.':'');
+  $('hudInfo').innerHTML=info;$('hudInfo').hidden=!info;
+  const ov=$('overlay');if(s.paused){ov.hidden=false;$('ovT').textContent='Paused';$('ovP').textContent='Press P to continue'}else if(s.mode==='brake'&&s.brake_test){const b=s.brake_test;ov.hidden=false;$('ovT').textContent=`${b.kph.toFixed(0)} → 0 km/h in ${b.distance.toFixed(1)} m`;$('ovP').textContent=`${b.time.toFixed(2)} s · peak ${b.peak_g.toFixed(2)} g · school formula says ${b.simple.toFixed(0)} m`}else ov.hidden=true;
+  if(s.brake_test){const b=s.brake_test;$('bD').textContent=b.distance.toFixed(1);$('bT').textContent=b.time.toFixed(2);$('bG').textContent=b.peak_g.toFixed(2);$('bA').textContent=b.avg_g.toFixed(2);$('bS').textContent=b.simple.toFixed(1);$('bX').textContent=(b.simple-b.distance).toFixed(1)}
+  const best=Math.min(...s.laps.filter(l=>l.valid).map(l=>l.time));
+  $('lapTable').innerHTML='<tr><th>#</th><th>Driver</th><th>S1</th><th>S2</th><th>S3</th><th>Lap</th></tr>'+(s.laps.length?s.laps.map(l=>`<tr class="${l.valid&&l.time===best?'best':''}"><td>${l.n}</td><td>${l.mode==='auto'?'autopilot':'you'}</td>${l.sectors.map(t=>`<td>${fmtSec(t)}</td>`).join('')}<td class="${l.valid?'':'bad'}">${fmtLap(l.time)}${l.valid?'':' ✕'}</td></tr>`).join(''):'<tr><td colspan="6" style="color:var(--faint);text-align:left">Complete a lap to see it here.</td></tr>');
+}
+async function poll(){try{ST=await api('/api/state');if(ST.static_version!==staticVer){S=await api('/api/static');staticVer=S.static_version;$('trkInfo').textContent=(S.track.length/1000).toFixed(3)+' km · '+S.track.n+' stations';$('customDir').textContent=S.custom_dir;$('runsNote').innerHTML='Every lap is saved as CSV in <code>'+S.runs_dir+'</code>';buildCams();if(!pendingSetup)setupUI(true)}ui()}catch(e){$('engine').className='chip bad';$('engine').lastElementChild.textContent='engine not reachable'}}
+async function pollSlow(){try{traces=await api('/api/traces');if(ST&&(ST.sweep.running||!sweepData||sweepData.rows.length!==ST.sweep.done)){sweepData=await api('/api/sweep');sweepTable();$('swNote').textContent=sweepData.error?('Failed: '+sweepData.error):sweepData.running?`Lap ${sweepData.done+1} of ${sweepData.total}…`:sweepData.rows.length?'Done':''}}catch(e){}}
+function buildCams(){const names={chase:'Chase',tv:'Trackside',onboard:'Onboard',nose:'Nose',rear_wing:'Rear',top:'Top'};$('camSeg').innerHTML=S.cameras.map(c=>`<button data-cam="${c}" aria-pressed="false">${names[c]||c}</button>`).join('');$('camSeg').onclick=e=>{const b=e.target.closest('button');if(b)cmd({cmd:'camera',camera:b.dataset.cam})}}
+function frame(){const tab=document.querySelector('.tabs button[aria-selected=true]').dataset.tab;drawStrip();if(tab==='tele'){drawMap();drawGG();drawTyre()}else if(tab==='setup')drawSweep();else if(tab==='study')drawStudy();requestAnimationFrame(frame)}
+$('video').src='/stream';buildStudy();setInterval(poll,66);setInterval(pollSlow,500);poll();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

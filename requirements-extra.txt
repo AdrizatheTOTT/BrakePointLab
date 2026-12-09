@@ -1,0 +1,6 @@
+# only for the optional tools
+matplotlib          # tools/lap.py plots
+gymnasium           # bpl/gym_env.py (learned driver)
+stable-baselines3   # tools/train_rl.py
+imageio[ffmpeg]     # tools/render_video.py
+pyinstaller         # build_exe.bat
