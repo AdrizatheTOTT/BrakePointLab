@@ -45,6 +45,16 @@ def _custom_body():
     return None, None
 
 
+BODY_PARTS = ("body", "canopy", "spine", "pod_l", "pod_r")
+GEOM_NAMES = dict(fw_flap="fw_flap", rw_flap="rw_flap", light_bar="rain_light")   # names bpl/sim.py animates
+
+
+def _mesh_geom(k, mat):
+    name = f'name="{GEOM_NAMES[k]}" ' if k in GEOM_NAMES else ""
+    mat = "light_off" if mat == "light" else mat
+    return f'<geom {name}type="mesh" mesh="{k}" material="{mat}" contype="0" conaffinity="0"/>'
+
+
 def car_xml(track, with_track=True) -> str:
     C = CAR
     L, a_r = C["wheelbase"], C["wheelbase"] * (1 - C["rear_static"])   # CG is a_r ahead of the rear axle... (see below)
@@ -59,7 +69,7 @@ def car_xml(track, with_track=True) -> str:
     car_files = build_car_meshes(ASSET_DIR)
     custom_path, custom = _custom_body()
 
-    mesh_assets = "".join(f'<mesh name="{k}" file="{v}"/>' for k, v in car_files.items())
+    mesh_assets = "".join(f'<mesh name="{k}" file="{v[0]}"/>' for k, v in car_files.items())
     if custom_path:
         sc = " ".join(str(v) for v in custom["scale"])
         mesh_assets += f'<mesh name="custom_body" file="{os.path.relpath(custom_path, ASSET_DIR)}" scale="{sc}"/>'
@@ -163,14 +173,6 @@ def car_xml(track, with_track=True) -> str:
                 arms += arm((x + dx, s * inner, dz - 0.03), (x, yo, dz))
             arms += arm((x + 0.05, s * inner, 0.42), (x, yo, 0.24), 0.010)   # push/pull rod
 
-    halo = ""
-    ring = [(0.92, 0.0, 0.70)] + [(0.92 - 0.95 * t, 0.29 * np.sin(np.pi * 0.5 * min(1, t * 1.6)), 0.70 + 0.03 * t)
-                                  for t in np.linspace(0.12, 1, 8)]
-    for sgn in (1, -1):
-        for p0, p1 in zip(ring[:-1], ring[1:]):
-            halo += arm((p0[0], sgn * p0[1], p0[2]), (p1[0], sgn * p1[1], p1[2]), 0.022)
-    halo += arm((1.02, 0, 0.52), (0.92, 0, 0.70), 0.022)
-
     if custom_path:
         e = " ".join(str(v) for v in custom["euler"])
         p = " ".join(str(v) for v in custom["pos"])
@@ -179,37 +181,14 @@ def car_xml(track, with_track=True) -> str:
                     f'contype="0" conaffinity="0"/>')
         show_wings = bool(custom.get("keep_wings", True))
     else:
-        body_vis = '''
-        <geom type="mesh" mesh="tub" material="body" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="cover" material="body" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="pod_l" material="body" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="pod_r" material="body" contype="0" conaffinity="0"/>
-        <geom type="ellipsoid" pos="0.42 0 0.565" size="0.36 0.20 0.07" material="cockpit" contype="0" conaffinity="0"/>
-        <geom type="sphere" pos="0.30 0 0.70" size="0.125" material="helmet" contype="0" conaffinity="0"/>
-        <geom type="box" pos="0.385 0 0.715" size="0.045 0.085 0.028" material="visor" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.30 0 0.985" size="0.07 0.012 0.06" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.24 0 1.055" size="0.03 0.05 0.012" material="accent" contype="0" conaffinity="0"/>
-        ''' + halo
+        body_vis = "".join(_mesh_geom(k, mat) for k, (f_, mat) in car_files.items() if k in BODY_PARTS)
         show_wings = True
 
     wings = ""
     if show_wings:
-        wings = f'''
-        <geom type="mesh" mesh="fw_main" pos="2.78 0 0.115" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="fw_flap1" pos="2.50 0 0.175" material="carbon" contype="0" conaffinity="0"/>
-        <geom name="fw_flap" type="mesh" mesh="fw_flap2" pos="2.36 0 0.235" material="accent" contype="0" conaffinity="0"/>
-        <geom type="box" pos="2.50 0.93 0.20" size="0.26 0.008 0.12" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="box" pos="2.50 -0.93 0.20" size="0.26 0.008 0.12" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="rw_main" pos="-1.82 0 0.86" material="carbon" contype="0" conaffinity="0"/>
-        <geom name="rw_flap" type="mesh" mesh="rw_flap" pos="-2.13 0 0.955" euler="0 -24 0" material="accent" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-2.03 0.585 0.80" size="0.27 0.008 0.22" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-2.03 -0.585 0.80" size="0.27 0.008 0.22" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-1.95 0 0.62" euler="0 -12 0" size="0.10 0.012 0.22" material="carbon" contype="0" conaffinity="0"/>
-        <geom type="mesh" mesh="beam" pos="-1.95 0 0.44" material="carbon" contype="0" conaffinity="0"/>
-        <geom name="rain_light" type="box" pos="-2.12 0 0.30" size="0.012 0.035 0.05" material="light_off" contype="0" conaffinity="0"/>
-        '''
+        wings = "".join(_mesh_geom(k, mat) for k, (f_, mat) in car_files.items() if k not in BODY_PARTS)
 
-    return f'''<mujoco model="bpl02">
+    return f'''<mujoco model="bpl_x1">
   <compiler angle="degree" meshdir="assets" autolimits="true"/>
   <option timestep="0.001" integrator="implicitfast" cone="elliptic" impratio="6" gravity="0 0 -9.81">
     <flag multiccd="disable"/>
@@ -233,7 +212,8 @@ def car_xml(track, with_track=True) -> str:
     <material name="kerb_red" rgba="0.72 0.16 0.13 1" specular="0.1"/>
     <material name="steel" rgba="0.30 0.32 0.35 1" specular="0.4"/>
     <material name="board" rgba="0.93 0.93 0.91 1"/>
-    <material name="body" rgba="0.085 0.10 0.125 1" specular="0.85" shininess="0.9" reflectance="0.12"/>
+    <material name="body" rgba="0.80 0.82 0.84 1" specular="0.9" shininess="0.95" reflectance="0.10"/>
+    <material name="glass" rgba="0.03 0.035 0.045 1" specular="1" shininess="1" reflectance="0.25"/>
     <material name="carbon" rgba="0.045 0.048 0.055 1" specular="0.6" shininess="0.7"/>
     <material name="accent" rgba="0.90 0.42 0.12 1" specular="0.6" shininess="0.7"/>
     <material name="cockpit" rgba="0.02 0.02 0.025 1" specular="0.2"/>
@@ -268,8 +248,6 @@ def car_xml(track, with_track=True) -> str:
       <geom name="blob" type="ellipsoid" pos="0.1 0 0.016" size="2.95 1.08 0.003" rgba="0 0 0 0.46" contype="0" conaffinity="0"/>
       <geom name="blob2" type="ellipsoid" pos="0.0 0 0.018" size="2.3 0.72 0.003" rgba="0 0 0 0.30" contype="0" conaffinity="0"/>
       <geom name="plank" type="box" pos="-0.05 0 0.074" size="1.55 0.25 0.008" rgba="0.30 0.22 0.14 1" friction="0.25 0.005 0.0001"/>
-      <geom type="box" pos="-0.15 0 0.092" size="1.62 0.74 0.010" material="carbon" contype="0" conaffinity="0"/>
-      <geom type="box" pos="-1.86 0 0.135" euler="0 -14 0" size="0.26 0.52 0.008" material="carbon" contype="0" conaffinity="0"/>
       {body_vis}
       {wings}
       {arms}

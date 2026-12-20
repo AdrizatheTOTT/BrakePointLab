@@ -111,29 +111,13 @@ def ribbon(left, right, z=0.0, mask=None):
 
 
 def build_car_meshes(out_dir):
+    """Write the BPL-X1 parts (bpl/design.py) as .obj files, already in car coordinates."""
+    from .design import parts
     os.makedirs(out_dir, exist_ok=True)
-    parts = {}
-    parts["tub"] = loft([(2.82, .035, .215, .255), (2.60, .07, .20, .30), (2.20, .115, .19, .36),
-                         (1.70, .165, .17, .43), (1.10, .23, .11, .50), (0.55, .30, .09, .57),
-                         (0.00, .33, .09, .60), (-0.60, .31, .09, .56), (-1.20, .23, .11, .47),
-                         (-1.75, .13, .15, .38), (-2.10, .06, .21, .33)], expo=3.0)
-    parts["cover"] = loft([(0.02, .10, .52, .64), (-0.22, .15, .50, .93), (-0.55, .15, .48, .95),
-                           (-1.00, .11, .44, .84), (-1.50, .06, .40, .66), (-2.00, .018, .34, .46)], expo=2.2)
-    for name, sgn in (("pod_l", 1), ("pod_r", -1)):
-        parts[name] = loft([(0.62, .16, .16, .50), (0.35, .25, .11, .54), (-0.20, .27, .09, .50),
-                            (-0.80, .22, .09, .38), (-1.35, .12, .09, .24), (-1.70, .05, .09, .16)],
-                           expo=3.2, y0=sgn * 0.52)
-    parts["fw_main"] = airfoil(0.34, 1.86, thick=0.10, camber=0.07, aoa_deg=4, sweep=0.10)
-    parts["fw_flap1"] = airfoil(0.20, 1.80, thick=0.09, camber=0.09, aoa_deg=14, sweep=0.10)
-    parts["fw_flap2"] = airfoil(0.15, 1.74, thick=0.09, camber=0.10, aoa_deg=24, sweep=0.10)
-    parts["rw_main"] = airfoil(0.36, 1.16, thick=0.11, camber=0.10, aoa_deg=8)
-    parts["rw_flap"] = airfoil(0.20, 1.16, thick=0.10, camber=0.10, aoa_deg=0)
-    parts["beam"] = airfoil(0.20, 0.86, thick=0.10, camber=0.08, aoa_deg=10)
     files = {}
-    for k, (V, F) in parts.items():
-        p = os.path.join(out_dir, f"{k}.obj")
-        write_obj(p, V, F)
-        files[k] = f"{k}.obj"
+    for k, p in parts(with_running_gear=False).items():
+        write_obj(os.path.join(out_dir, f"{k}.obj"), p["V"], [tuple(f) for f in p["F"]])
+        files[k] = (f"{k}.obj", p["mat"])
     return files
 
 

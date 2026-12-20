@@ -1,6 +1,6 @@
 # Brake Point Lab 2 — vehicle dynamics workbench on MuJoCo
 
-A 2026-regulation-sized single seater simulated in MuJoCo at 1 kHz, with the layers a race team actually builds
+A 2026-regulation-sized single seater (the BPL-X1 concept car) simulated in MuJoCo at 1 kHz, with the layers a race team actually builds
 around a multibody model: a lap-time planner, an energy strategy, a tracking controller, and the tools to check
 one against the other. You can drive it, let the autopilot drive it, or run setup studies in the background.
 
@@ -89,20 +89,62 @@ These come from this model, not from a real car. The model is sized from public 
 (768 kg, 3.4 m wheelbase, 350 kW MGU-K, 400 kW engine, active aero). Aero coefficients, tyre grip and
 suspension rates are reasonable engineering estimates, not team data.
 
+## The car: BPL-X1
+
+An original closed-canopy concept body with active front and rear flaps. Its geometry lives in one file,
+`bpl/design.py`, and is used twice: `bpl/meshes.py` writes it as meshes for the MuJoCo model, and
+`tools/drawings.py` draws the A3 drawing set from the same numbers.
+
+```
+python tools/drawings.py        writes runs/BPL-X1_drawing_set.pdf (4 sheets, first angle, 1:20)
+```
+
+The body is visual. Contact is by four tyre spheres and the floor plank, and aero forces come from the
+coefficients in `bpl/sim.py`, so changing the body does not change the lap time until those are refitted.
+
+## The learned driver, in order
+
+```
+pip install -r requirements-extra.txt
+python tools/train_bc.py                          1. imitation: copy the autopilot (about 2 minutes)
+python tools/train_rl.py --resume runs/bc_driver  2. PPO: improve that policy by trial and error
+python tools/eval_rl.py                           3. time one flying lap against the plan and the autopilot
+```
+
+Measured on one flying lap from the same start (20 Dec 2026, Linux, CPU only):
+
+| Driver | Lap | Top speed | Notes |
+|---|---|---|---|
+| Plan (quasi-steady-state) | 64.09 s | 310 km/h | the target |
+| Rule-based autopilot | 65.01 s | 288 km/h | 200 Hz |
+| Learned, imitation only (`runs/bc_driver.zip`) | 64.63 s | 312 km/h | valid lap, 20 Hz, same battery use |
+| Learned, imitation + PPO (`runs/ppo_driver.zip`) | 64.63 s | 312 km/h | 461 440 PPO steps gave no gain beyond run-to-run noise (64.63 to 64.69 s across four checkpoints) |
+| PPO from scratch, older 17-value observation | no lap | | 417 792 steps, left the track at the first fast corner |
+
+- **Why imitation beats its teacher:** the autopilot's steering oscillates on the main straight at 200 Hz. Its
+  lateral-g reading then swings past the 7 m/s2 limit of the active-aero rule, so the wings keep closing and it
+  tops out at 288 km/h. The learned driver steers smoothly at 20 Hz, keeps the wings open and reaches the planned
+  speed. The 0.38 s is an autopilot flaw that the learned driver exposed, not a better racing line.
+- **What the learned driver sees:** the same planned line and planned speeds the autopilot uses (22 values, listed
+  in `bpl/gym_env.py`). It is a learned tracking controller, not a driver that plans its own line.
+- **Open:** PPO has not improved on imitation. Next tries: a longer run, a higher learning rate, or a reward on lap
+  time instead of metres per step.
+
 ## How the code is organised
 
 ```
 app.py               start-up, self-test
+bpl/design.py        BPL-X1 geometry: body stations, wings, hard points   <- change the car here
 bpl/track.py         circuit spline, minimum-curvature racing line (ADMM), QSS lap simulation
-bpl/meshes.py        procedural car body and circuit meshes
+bpl/meshes.py        writes the car and circuit meshes
 bpl/model.py         writes the MJCF (model/car_scene.xml): bodies, joints, actuators   <- read this first
 bpl/sim.py           aero, power unit, ERS, brakes/ABS, traction control, tyre grip, lap timing
 bpl/autopilot.py     path-tracking and speed-tracking controller, run_lap()
 bpl/optimizer.py     setup sweeps
 bpl/server.py        real-time loop, offscreen renderer, local web API
-bpl/gym_env.py       Gymnasium environment for a learned driver
+bpl/gym_env.py       Gymnasium environment for the learned driver
 ui/index.html        the interface (one file, fonts bundled, works offline)
-tools/               lap.py, render_video.py, train_rl.py
+tools/               lap.py, render_video.py, drawings.py, train_bc.py, train_rl.py, eval_rl.py
 ```
 
 You can open `model/car_scene.xml` in MuJoCo's own viewer too: `python -m mujoco.viewer --mjcf model/car_scene.xml`.
@@ -132,5 +174,5 @@ stay as defined in `bpl/model.py` (`CAR`), which is where you change wheelbase, 
 
 1. Replace the friction model with a Pacejka tyre applied as external forces and re-validate against the plan.
 2. Fit the aero map from your own CFD (nTop → Luminary or OpenFOAM): C_L A and C_D A against ride height and wing.
-3. Train the PPO driver (`tools/train_rl.py`) and compare it with the rule-based autopilot.
+3. Fix the autopilot's steering chatter on the straights (see the learned driver section) and re-measure.
 4. Build the 1/10-scale car, measure it (coast-down, step steer) and tune this model until both agree.

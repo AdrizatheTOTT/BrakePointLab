@@ -13,3 +13,12 @@ model/custom/custom.json
 runs/*
 !runs/README.txt
 BrakePointLab_data/
+# kept in the repo: the drawing set, the trained drivers and their measured laps
+!runs/BPL-X1_drawing_set.pdf
+!runs/bc_driver.zip
+!runs/ppo_driver.zip
+!runs/*_result.json
+!runs/results_extra.json
+!runs/*_lap.csv
+!runs/*_vs_autopilot.png
+!runs/render_*.png

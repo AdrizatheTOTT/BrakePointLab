@@ -1,0 +1,16 @@
+{
+ "finished": true,
+ "lap_time": 64.62500000001047,
+ "valid": true,
+ "left_track": false,
+ "max_offset_from_centre": 5.61,
+ "half_width": 6.5,
+ "v_max": 312.3,
+ "v_min": 108.3,
+ "planned": 64.0928643468038,
+ "autopilot_lap": 65.01000000001012,
+ "battery_start_end": [
+  0.495,
+  0.49
+ ]
+}
